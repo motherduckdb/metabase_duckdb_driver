@@ -1,4 +1,4 @@
-(ns metabase.test.data.motherduck
+(ns metabase.test.data.duckdb-motherduck
   (:require
    [clojure.tools.logging :as log]
    [metabase.config.core :as config]
@@ -19,25 +19,25 @@
                               :test/time-type false
                               ::describe-table-test/describe-materialized-view-fields false  ;; motherduck has no materialized views
                               :test/cannot-destroy-db true}]
-  (defmethod driver/database-supports? [:motherduck feature] [_driver _feature _db] supported?))
+  (defmethod driver/database-supports? [:duckdb-motherduck feature] [_driver _feature _db] supported?))
 
-(defmethod tx/bad-connection-details :motherduck
+(defmethod tx/bad-connection-details :duckdb-motherduck
   [_driver]
   {:unknown_config "single"})
 
-(defmethod dbdef->spec :motherduck [driver context dbdef]
+(defmethod dbdef->spec :duckdb-motherduck [driver context dbdef]
   (sql-jdbc.conn/connection-details->spec driver (tx/dbdef->connection-details driver context dbdef)))
 
 ;; use this to connect to MotherDuck in workspace mode, to set up and destroy test databases.
 (defn- md-workspace-mode-spec 
   []
-  (sql-jdbc.conn/connection-details->spec :motherduck {:old_implicit_casting   true
+  (sql-jdbc.conn/connection-details->spec :duckdb-motherduck {:old_implicit_casting   true
                                                   "custom_user_agent"     "metabase_test"
                                                   :database_file          "md:"
                                                   :subname                "md:"
                                                   :attach_mode            "workspace"}))
 
-(defmethod tx/create-db! :motherduck
+(defmethod tx/create-db! :duckdb-motherduck
   [driver dbdef & options] 
   (sql-jdbc.execute/do-with-connection-with-options
    driver 
@@ -52,7 +52,7 @@
   (apply load-data/create-db! driver dbdef options))
 
 
-  (defmethod tx/dbdef->connection-details :motherduck [_ _ {:keys [database-name]} ] 
+  (defmethod tx/dbdef->connection-details :duckdb-motherduck [_ _ {:keys [database-name]} ] 
     {:old_implicit_casting   true
      "custom_user_agent"     "metabase_test"
      :database_file         (format "md:%s" database-name)
@@ -69,30 +69,30 @@
                              :type/Text           "STRING"
                              :type/Time           "TIME"
                              :type/UUID           "UUID"}]
-  (defmethod sql.tx/field-base-type->sql-type [:motherduck base-type] [_ _] db-type))
+  (defmethod sql.tx/field-base-type->sql-type [:duckdb-motherduck base-type] [_ _] db-type))
 
-(defmethod sql.tx/pk-sql-type :motherduck [_] "INTEGER")
+(defmethod sql.tx/pk-sql-type :duckdb-motherduck [_] "INTEGER")
 
-(defmethod ddl/drop-db-ddl-statements   :motherduck [driver {:keys [database-name]}] 
+(defmethod ddl/drop-db-ddl-statements   :duckdb-motherduck [driver {:keys [database-name]}] 
   ["ATTACH IF NOT EXISTS ':memory:' AS memdb;"
    "USE memdb;"
    (format "DROP DATABASE %s CASCADE;" (qualify-and-quote driver database-name))])
 
-(defmethod sql.tx/create-db-sql :motherduck
+(defmethod sql.tx/create-db-sql :duckdb-motherduck
   [driver {:keys [database-name]}]
   (format "CREATE DATABASE IF NOT EXISTS %s;" (qualify-and-quote driver database-name)))
 
-(defmethod sql.tx/add-fk-sql            :motherduck [& _] nil)
+(defmethod sql.tx/add-fk-sql            :duckdb-motherduck [& _] nil)
 
-(defmethod load-data/row-xform :motherduck
+(defmethod load-data/row-xform :duckdb-motherduck
   [_driver _dbdef tabledef]
   (load-data/maybe-add-ids-xform tabledef))
 
-(defmethod tx/sorts-nil-first? :motherduck
+(defmethod tx/sorts-nil-first? :duckdb-motherduck
   [_driver _base-type]
   false)
 
-(defmethod tx/dataset-already-loaded? :motherduck
+(defmethod tx/dataset-already-loaded? :duckdb-motherduck
   [driver dbdef]
   ;; check and make sure the first table in the dbdef has been created.
   (let [{:keys [table-name database-name], :as _tabledef} (first (:table-definitions dbdef))]
@@ -130,7 +130,7 @@
             (with-open [inner-stmt (.createStatement conn)]
               (.execute inner-stmt (drop-sql db-name)))))))))
 
-(defmethod tx/before-run :motherduck
+(defmethod tx/before-run :duckdb-motherduck
   [driver]
   (sql-jdbc.execute/do-with-connection-with-options
    driver
@@ -139,7 +139,7 @@
    delete-old-databases!))
 
 
-(defmethod tx/after-run :motherduck
+(defmethod tx/after-run :duckdb-motherduck
   [driver]
   (sql-jdbc.execute/do-with-connection-with-options
    driver

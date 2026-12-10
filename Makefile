@@ -5,7 +5,7 @@
 #   make dev                       = Metabase + that jar on http://localhost:3000
 #   make dev MB_PORT=3100          = ... on another port, to run two worktrees at once
 #   make test                       = driver test suite against local DuckDB files
-#   make test DRIVERS=motherduck   = ... against MotherDuck (needs motherduck_token)
+#   make test DRIVERS=duckdb-motherduck = ... against MotherDuck (needs motherduck_token)
 #   make test TEST=metabase.driver.duckdb-test  = one namespace
 #   make repl                      = Metabase REPL with the driver on the classpath
 #   make logs / make stop          = tail / stop the dev Metabase
