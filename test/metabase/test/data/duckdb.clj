@@ -31,8 +31,7 @@
   {:old_implicit_casting   true
    "temp_directory"        (format "%s.ddb.tmp" database-name)
    :database_file (format "%s.ddb" database-name)
-   "custom_user_agent"     "metabase_test"
-   :subname                (format "%s.ddb" database-name)})
+   "custom_user_agent"     "metabase_test"})
 
 (doseq [[base-type db-type] {:type/BigInteger     "BIGINT"
                              :type/Boolean        "BOOL"

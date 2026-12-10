@@ -34,7 +34,6 @@
   (sql-jdbc.conn/connection-details->spec :duckdb-motherduck {:old_implicit_casting   true
                                                   "custom_user_agent"     "metabase_test"
                                                   :database_file          "md:"
-                                                  :subname                "md:"
                                                   :attach_mode            "workspace"}))
 
 (defmethod tx/create-db! :duckdb-motherduck
@@ -55,8 +54,7 @@
   (defmethod tx/dbdef->connection-details :duckdb-motherduck [_ _ {:keys [database-name]} ] 
     {:old_implicit_casting   true
      "custom_user_agent"     "metabase_test"
-     :database_file         (format "md:%s" database-name)
-     :subname               (format "md:%s" database-name)})
+     :database_file         (format "md:%s" database-name)})
 
 (doseq [[base-type db-type] {:type/BigInteger     "BIGINT"
                              :type/Boolean        "BOOL"
