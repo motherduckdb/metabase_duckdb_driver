@@ -39,7 +39,7 @@ EDITS = [
     # This test saves a made-up connection option and expects to reconnect. DuckDB rejects unknown options, and
     # refuses a real one changed on a file that is already open, so the test cannot apply to this driver.
     (
-        "test/metabase/driver/sql_jdbc/connection_test.clj",
+        "test/metabase/driver/sql_jdbc/connection_drivers_test.clj",
         "(deftest connection-pool-invalidated-on-details-change\n"
         "  (mt/test-drivers (mt/driver-select {:+parent :sql-jdbc})",
         "(deftest connection-pool-invalidated-on-details-change\n"
