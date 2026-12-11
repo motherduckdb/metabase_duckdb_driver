@@ -76,9 +76,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [duckdb-motherduck, duckdb]
         # Metabase's full suite is ~21k tests, close to an hour in one lane; the test runner splits it deterministically.
-        partition: [0, 1, 2]
+        # MotherDuck stays in one lane: its lanes share an account, and each drops every database in it on start.
+        include:
+          - {target: duckdb, partition: 0, partitions: 3}
+          - {target: duckdb, partition: 1, partitions: 3}
+          - {target: duckdb, partition: 2, partitions: 3}
+          - {target: duckdb-motherduck, partition: 0, partitions: 1}
     name: integration (${{ matrix.target }} ${{ matrix.partition }})
 
     steps:
@@ -133,7 +137,7 @@ jobs:
         motherduck_token: ${{ matrix.target == 'duckdb-motherduck' && secrets.motherduck_ci_user_token || '' }}
       run: |
         DRIVERS=${{ matrix.target }} clojure -X:dev:ci:ee:ee-dev:drivers:drivers-dev:test \
-          :partition/total 3 :partition/index ${{ matrix.partition }}
+          :partition/total ${{ matrix.partitions }} :partition/index ${{ matrix.partition }}
 
   # The image bakes in the jar this run just built, so its contents always match
   # the source exactly. Release images are built by release.yaml.
