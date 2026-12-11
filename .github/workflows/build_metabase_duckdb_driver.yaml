@@ -76,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Metabase's full suite is ~21k tests, close to an hour in one lane; the test runner splits it deterministically.
+        # The run is Metabase's driver-tagged tests, as in its own driver CI; the test runner splits it deterministically.
         # MotherDuck stays in one lane: its lanes share an account, and each drops every database in it on start.
         include:
           - {target: duckdb, partition: 0, partitions: 3}
@@ -136,6 +136,7 @@ jobs:
         motherduck_token: ${{ matrix.target == 'duckdb-motherduck' && secrets.motherduck_ci_user_token || '' }}
       run: |
         DRIVERS=${{ matrix.target }} clojure -X:dev:ci:ee:ee-dev:drivers:drivers-dev:test \
+          :only-tags '[:mb/driver-tests]' :exclude-tags '[:mb/transforms-python-test]' \
           :partition/total ${{ matrix.partitions }} :partition/index ${{ matrix.partition }}
 
   # The image bakes in the jar this run just built, so its contents always match

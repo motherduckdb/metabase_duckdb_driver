@@ -69,7 +69,7 @@ endif
 # The suite is Metabase's own driver test suite, so it runs from the checkout.
 test: $(MB_DIR)
 	$(CLJ) bash -c '$(PATCH) && DRIVERS=$(DRIVERS) clojure -X:dev:ci:ee:ee-dev:drivers:drivers-dev:test \
-		$(if $(TEST),:only $(TEST),)'
+		:only-tags "[:mb/driver-tests]" :exclude-tags "[:mb/transforms-python-test]" $(if $(TEST),:only $(TEST),)'
 
 repl: $(MB_DIR)
 	$(CLJ) bash -c '$(PATCH) && clojure -M:dev:ee:ee-dev:drivers:drivers-dev:repl'

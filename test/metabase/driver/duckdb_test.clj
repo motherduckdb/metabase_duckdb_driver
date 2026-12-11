@@ -1,4 +1,4 @@
-(ns metabase.driver.duckdb-test
+(ns ^:mb/driver-tests metabase.driver.duckdb-test
   (:require
    [clojure.java.jdbc :as jdbc]
    [clojure.string :as str]

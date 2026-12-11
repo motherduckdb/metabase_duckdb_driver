@@ -4,8 +4,10 @@
    [metabase.config.core :as config]
    [metabase.driver :as driver]
    [metabase.driver.sql-jdbc.connection :as sql-jdbc.conn]
+   [metabase.driver.sql-jdbc.connection-test :as sql-jdbc.conn-test]
    [metabase.driver.sql-jdbc.execute :as sql-jdbc.execute]
    [metabase.driver.sql-jdbc.sync.describe-table-test :as describe-table-test]
+   [metabase.query-processor.alternative-date-test :as adt]
    [metabase.test.data.interface :as tx]
    [metabase.test.data.sql :as sql.tx]
    [metabase.test.data.sql-jdbc :as sql-jdbc.tx]
@@ -20,8 +22,18 @@
 (doseq [[feature supported?] {:upload-with-auto-pk (not config/is-test?)
                               :test/time-type false
                               ::describe-table-test/describe-materialized-view-fields false  ;; duckdb has no materialized views
+                              ;; Metabase's binary-timestamp datasets define no column type for this driver
+                              ::adt/yyyymmddhhss-binary-timestamps false
                               :test/cannot-destroy-db true}]
   (defmethod driver/database-supports? [:duckdb feature] [_driver _feature _db] supported?))
+
+(defmethod sql-jdbc.conn-test/has-default-port? :duckdb [_driver] false)
+
+(defmethod adt/yyyymmddhhmmss-dates-expected-rows :duckdb
+  [_driver]
+  [[1 "foo" #t "2019-04-21T16:43"]
+   [2 "bar" #t "2020-04-21T16:43"]
+   [3 "baz" #t "2021-04-21T16:43"]])
 
 (defmethod tx/bad-connection-details :duckdb
   [_driver]
@@ -84,6 +96,6 @@
                                     #_catalog        nil
                                     #_schema-pattern nil
                                     #_table-pattern  table-name
-                                    #_types          (into-array String ["BASE TABLE"]))]
+                                    #_types          nil)]
          ;; if the ResultSet returns anything we know the table is already loaded.
          (.next rset))))))
