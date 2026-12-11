@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Register this driver in a Metabase checkout. Run from the checkout root.
+"""Register this driver in a Metabase checkout and drop it from tests that cannot apply. Run from the checkout root.
 
 Metabase has no hook for out-of-tree drivers, so its deps files have to learn
 about ours. Anchored on the vertica entries rather than line numbers, because
@@ -36,6 +36,15 @@ EDITS = [
         "              :vertica}}",
         "              :vertica\n              :duckdb}}",
     ),
+    # This test saves a made-up connection option and expects to reconnect. DuckDB rejects unknown options, and
+    # refuses a real one changed on a file that is already open, so the test cannot apply to this driver.
+    (
+        "test/metabase/driver/sql_jdbc/connection_drivers_test.clj",
+        "(deftest connection-pool-invalidated-on-details-change\n"
+        "  (mt/test-drivers (mt/driver-select {:+parent :sql-jdbc})",
+        "(deftest connection-pool-invalidated-on-details-change\n"
+        "  (mt/test-drivers (disj (mt/driver-select {:+parent :sql-jdbc}) :duckdb :duckdb-motherduck)",
+    ),
 ]
 
 
@@ -56,7 +65,7 @@ def main() -> int:
             )
             return 1
         path.write_text(text.replace(old, new, 1))
-        print(f"{name}: registered duckdb driver")
+        print(f"{name}: patched for the duckdb driver")
     return 0
 
 
