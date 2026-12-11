@@ -127,18 +127,13 @@ jobs:
       run: |
         MB_EDITION=ee bun run build-static-viz
 
-    # Metabase's suite has known failures against this driver, so a failing test does not fail the lane; the totals
-    # are reported instead. A run that never gets to report totals did not test anything, and does fail it.
     - name: Run integration tests
       working-directory: ./metabase
       env:
         motherduck_token: ${{ matrix.target == 'duckdb-motherduck' && secrets.motherduck_ci_user_token || '' }}
       run: |
         DRIVERS=${{ matrix.target }} clojure -X:dev:ci:ee:ee-dev:drivers:drivers-dev:test \
-          :partition/total 3 :partition/index ${{ matrix.partition }} 2>&1 | tee test.log
-        totals=$(grep -oE '[0-9]+ assertions, [0-9]+ failures, [0-9]+ errors' test.log | tail -1)
-        [ -n "$totals" ] || { echo "::error::The test run stopped before reporting results"; exit 1; }
-        echo "::notice::$totals"
+          :partition/total 3 :partition/index ${{ matrix.partition }}
 
   # The image bakes in the jar this run just built, so its contents always match
   # the source exactly. Release images are built by release.yaml.

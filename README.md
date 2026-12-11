@@ -460,7 +460,7 @@ Then run the **Release** workflow with the following parameters:
 
 The workflow fails if the tag already exists, the version does not match `deps.edn`, or the commit has no green `main` build. Otherwise it takes the jar from that build and smoke-tests it in an image for every version in `metabase_versions.json`. It then creates the tag `<version>` on the commit and publishes the release, titled `Metabase <newest listed> + DuckDB <x.y.z>`, with the jar attached and generated notes. `gh release create` publishes only after the jar is uploaded, so no release goes out without it. The images are pushed last; if a push fails, backfill it with **Build Container Images**.
 
-A failing test does not fail an integration lane, because Metabase's suite has known failures against this driver: each lane reports its totals as a notice instead, so check those before releasing. A lane does fail when the run stops before reporting results; that shows as a failed check on a pull request, and does not turn the `main` build red.
+A failing integration lane shows as a failed check on a pull request, but does not turn the `main` build red, so check the lanes before releasing.
 
 Both the target registry and the driver download URL are derived from the repository the workflow runs in, so the whole pipeline can be exercised on a fork without editing anything.
 
