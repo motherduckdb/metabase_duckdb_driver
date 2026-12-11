@@ -6,6 +6,7 @@
    [java-time.api :as t]
    [medley.core :as m]
    [metabase.driver :as driver]
+   [metabase.driver-api.core :as driver-api]
    [metabase.driver.sql-jdbc.common :as sql-jdbc.common]
    [metabase.driver.sql-jdbc.connection :as sql-jdbc.conn]
    [metabase.driver.sql-jdbc.execute :as sql-jdbc.execute]
@@ -22,7 +23,7 @@
     Statement
     Time
     Types)
-   (java.time LocalDate LocalTime OffsetTime)
+   (java.time LocalDate LocalDateTime LocalTime OffsetDateTime OffsetTime)
    (java.time.temporal ChronoField)))
 
 (set! *warn-on-reflection* true)
@@ -209,7 +210,7 @@
         ;; remove fields from the metabase config that do not directly go into the jdbc spec
         (dissoc :database_file :read_only :port :engine :allow_unsigned_extensions
                 :old_implicit_casting :motherduck_token :memory_limit :azure_transport_option_type
-                :advanced-options :additional-options :attach_mode :init_sql))))
+                :advanced-options :additional-options :attach_mode :init_sql :inline_parameters))))
 
 (defn- remove-keys-with-prefix [details prefix]
   (apply dissoc details (filter #(str/starts-with? (name %) prefix) (keys details))))
@@ -365,6 +366,66 @@
 (defmethod sql-jdbc.sync/database-type->base-type :duckdb
   [_ field-type]
   (database-type->base-type field-type))
+
+;;; Inline parameters.
+;;;
+;;; A quack catalog pushes the whole statement down to the server, and the quack client of DuckDB 2.0.1 ships the
+;;; `?` placeholders of a prepared statement without their values (duckdb/duckdb-quack#323):
+;;;
+;;;    Invalid Input Error: Values were not provided for the following parameters: 1
+;;;
+;;; Metabase binds every string and temporal value, so string and date filters, dashboard filters, native query
+;;; variables, field filters and filter type-ahead all fail against a quack server. For those connections the
+;;; values are compiled into the SQL as literals instead, with the mechanism Metabase has for databases without
+;;; JDBC parameters (Athena, Spark SQL): [[driver/*compile-with-inline-parameters*]], which renders every value
+;;; through [[sql.qp/inline-value]]. The query then has no parameters and runs as a plain `Statement`.
+
+(defn- quack-connection?
+  [{:keys [database_file init_sql]}]
+  (boolean (some #(re-find #"(?i)\bquack:" (str %)) [database_file init_sql])))
+
+(defn- inline-parameters?
+  "Whether queries of the database being compiled carry their values as SQL literals instead of JDBC parameters:
+   when the `inline_parameters` connection property is on, or when the connection attaches a quack server."
+  []
+  (boolean
+   (when (driver-api/initialized?)
+     (let [details (:details (driver-api/database (driver-api/metadata-provider)))]
+       (or (true? (:inline_parameters details))
+           (quack-connection? details))))))
+
+(defmethod sql.qp/format-honeysql :duckdb
+  [driver honeysql-form]
+  (binding [driver/*compile-with-inline-parameters* (or driver/*compile-with-inline-parameters* (inline-parameters?))]
+    ((get-method sql.qp/format-honeysql :sql) driver honeysql-form)))
+
+;; Strings: DuckDB string literals have no escape character (backslash is an ordinary character, there is no
+;; setting that changes this), so doubling the single quote is the complete escaping rule. Stated here instead of
+;; inherited from Honey SQL because it is what stands between a filter value and the SQL text. A NUL cannot be
+;; part of a statement, so it is refused rather than passed on.
+(defmethod sql.qp/inline-value [:duckdb String]
+  [_driver ^String s]
+  (when (str/includes? s "\u0000")
+    (throw (ex-info "A text value with a NUL character cannot be sent to DuckDB as a literal" {})))
+  (str \' (str/replace s "'" "''") \'))
+
+;; The :sql defaults put a space before the UTC offset ('2026-03-01 00:00:00.000 +00:00'), which DuckDB reads as a
+;; time zone name and rejects (Unknown TimeZone '+00:00'). ZonedDateTime goes through OffsetDateTime.
+(defmethod sql.qp/inline-value [:duckdb OffsetDateTime]
+  [_driver t]
+  (format "timestamp with time zone '%s'" (t/format "yyyy-MM-dd HH:mm:ss.SSSSSSxxx" t)))
+
+(defmethod sql.qp/inline-value [:duckdb OffsetTime]
+  [_driver t]
+  (format "time with time zone '%s'" (t/format "HH:mm:ss.SSSSSSxxx" t)))
+
+(defmethod sql.qp/inline-value [:duckdb LocalDateTime]
+  [_driver t]
+  (format "timestamp '%s'" (t/format "yyyy-MM-dd HH:mm:ss.SSSSSS" t)))
+
+(defmethod sql.qp/inline-value [:duckdb LocalTime]
+  [_driver t]
+  (format "time '%s'" (t/format "HH:mm:ss.SSSSSS" t)))
 
 (defn- local-time-to-time [^LocalTime lt]
   (Time. (.getLong lt ChronoField/MILLI_OF_DAY)))
