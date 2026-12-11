@@ -45,6 +45,11 @@ driver:
       required: false
       placeholder: "INSTALL httpfs; LOAD httpfs;"
     - advanced-options-start
+    - name: inline_parameters
+      display-name: Send filter values as SQL literals
+      helper-text: Compile filter values into the SQL text instead of binding them as prepared-statement parameters. Always on for connections that attach a quack server, which cannot take parameters yet (duckdb/duckdb-quack#323).
+      type: boolean
+      default: false
     - merge:
         - additional-options
         - display-name: Additional DuckDB connection string options
