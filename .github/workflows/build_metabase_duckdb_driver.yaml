@@ -56,6 +56,17 @@ jobs:
       uses: DeLaGuardo/setup-clojure@13.4
       with:
         cli: latest
+
+    # Every job resolves Metabase's full classpath. Its dependency files change often, so a miss on the exact key
+    # starts from the newest older cache and downloads only what is new.
+    - name: Cache Clojure dependencies
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.gitlibs
+        key: clojure-deps-${{ hashFiles('metabase/deps.edn', 'metabase/modules/drivers/duckdb/deps.edn') }}
+        restore-keys: clojure-deps-
         
     - name: Build driver
       working-directory: ./metabase
@@ -125,6 +136,17 @@ jobs:
       uses: DeLaGuardo/setup-clojure@13.4
       with:
         cli: latest
+
+    # Every job resolves Metabase's full classpath. Its dependency files change often, so a miss on the exact key
+    # starts from the newest older cache and downloads only what is new.
+    - name: Cache Clojure dependencies
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.gitlibs
+        key: clojure-deps-${{ hashFiles('metabase/deps.edn', 'metabase/modules/drivers/duckdb/deps.edn') }}
+        restore-keys: clojure-deps-
 
     - name: Register the driver in the Metabase checkout
       working-directory: ./metabase
