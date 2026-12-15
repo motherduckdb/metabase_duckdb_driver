@@ -162,6 +162,11 @@ jobs:
       env:
         motherduck_token: ${{ matrix.target == 'duckdb-motherduck' && secrets.motherduck_ci_user_token || '' }}
       run: |
+        # Pull requests from forks get no secrets, and without a token the MotherDuck client waits for a browser login.
+        if [ "${{ matrix.target }}" = duckdb-motherduck ] && [ -z "$motherduck_token" ]; then
+          echo "::warning::MotherDuck tests skipped: no token (pull requests from forks get no secrets)"
+          exit 0
+        fi
         DRIVERS=${{ matrix.target }} clojure -X:dev:ci:ee:ee-dev:drivers:drivers-dev:test \
           :only-tags '[:mb/driver-tests]' :exclude-tags '[:mb/transforms-python-test]' \
           :partition/total ${{ matrix.partitions }} :partition/index ${{ matrix.partition }}
