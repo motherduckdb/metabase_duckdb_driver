@@ -78,6 +78,10 @@ jobs:
     # A lane that fails shows on a pull request, but must not turn the main build red: release.yaml takes its jar
     # from a successful main run, and Metabase master can break these tests with no change here.
     continue-on-error: ${{ github.event_name != 'pull_request' }}
+    # MotherDuck lanes of different runs take turns: each drops every database in the one test account. GitHub
+    # keeps a single lane waiting per group, so a third arrival cancels the one already waiting; re-run that lane.
+    concurrency:
+      group: ${{ matrix.target == 'duckdb-motherduck' && 'motherduck-test-account' || format('{0}-{1}-{2}', github.run_id, matrix.target, matrix.partition) }}
     strategy:
       fail-fast: false
       matrix:
