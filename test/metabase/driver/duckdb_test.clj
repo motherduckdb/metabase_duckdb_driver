@@ -362,4 +362,4 @@
                 1 [:is-null [:field (:id seen) nil]]
                 3 [:not-null [:field (:id name) nil]]))
             (finally
-              (sql-jdbc.conn/invalidate-pool-for-db! db))))))))
+              (sql-jdbc.conn/invalidate-pool-for-db! (:id db)))))))))
