@@ -532,8 +532,8 @@
     (.rawConnectionOperation c3p0-conn clone-method raw-conn-token args)))
 
 (defn- quack-databases
-  "Names of the attached quack catalogs. DuckDB lists nothing for them in information_schema, so their tables
-   and columns are fetched from the server through the catalog's query macro."
+  "Names of the attached quack catalogs. Their tables and columns are fetched from the server through the catalog's
+   query macro: DuckDB 1.5 listed nothing for them in information_schema."
   [conn]
   (map :database_name
        (jdbc/query {:connection conn} ["select database_name from duckdb_databases() where type = 'quack'"])))
@@ -599,6 +599,8 @@
     init-sql (-> database :details :init_sql)
     get_tables_query (str "select table_catalog, table_schema, table_name, table_comment from information_schema.tables where table_catalog not like '__ducklake_metadata%' "
                           "and table_schema not in ('information_schema', 'pg_catalog') "
+                          ;; quack-tables records these under their own schema; DuckDB 2.0 started listing them here too
+                          "and table_catalog not in (select database_name from duckdb_databases() where type = 'quack') "
                                ;; Additionally filter by db_name if connecting to MotherDuck, since
                                ;; multiple databases can be attached and information about the
                                ;; non-target database will be present in information_schema.

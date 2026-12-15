@@ -69,8 +69,7 @@
 (defn- check-quack-sync-and-query
   "Asserts that db syncs the served tables under schema and that a query on the synced events table returns its row."
   [db schema]
-  (testing "tables and columns are fetched from the server, since DuckDB lists nothing for a quack catalog in
-           information_schema"
+  (testing "tables and columns are fetched from the server"
     (is (contains? (:tables (driver/describe-database :duckdb (driver.u/ensure-lib-database db)))
                    {:name "events", :schema schema, :description nil}))
     (is (= [{:name "id", :database-type "INTEGER", :base-type :type/Integer}
