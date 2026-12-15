@@ -45,6 +45,12 @@ EDITS = [
         "(deftest connection-pool-invalidated-on-details-change\n"
         "  (mt/test-drivers (disj (mt/driver-select {:+parent :sql-jdbc}) :duckdb :duckdb-motherduck)",
     ),
+    # Metabase picks the SQL parser's dialect from the driver name, which the test-only MotherDuck driver's is not.
+    (
+        "src/metabase/sql_tools/sqlglot/core.clj",
+        '    :motherduck          "duckdb"\n',
+        '    :motherduck          "duckdb"\n    :duckdb-motherduck   "duckdb"\n',
+    ),
 ]
 
 
