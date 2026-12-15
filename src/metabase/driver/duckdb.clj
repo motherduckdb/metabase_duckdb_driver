@@ -82,6 +82,7 @@
 
 (doseq [[feature supported?] {:metadata/key-constraints      false  ;; fetching metadata about foreign key constraints is not supported, but JOINs generally are.
                               :upload-with-auto-pk           false
+                              :regex/lookaheads-and-lookbehinds false  ;; DuckDB's regex engine is RE2, which has neither
                               :datetime-diff                 true}]
   (defmethod driver/database-supports? [:duckdb feature] [_driver _feature _db] supported?))
 
@@ -479,8 +480,14 @@
   [:to_timestamp (h2x/cast :DOUBLE expr)])
 
 (defmethod sql.qp/->honeysql [:duckdb :regex-match-first]
-  [driver [_ arg pattern]]
-  [:regexp_extract (sql.qp/->honeysql driver arg) (sql.qp/->honeysql driver pattern)])
+  [driver clause]
+  ;; Metabase 0.65 put an options map ahead of the arguments
+  (let [[arg pattern] (take-last 2 clause)]
+    [:regexp_extract (sql.qp/->honeysql driver arg) (sql.qp/->honeysql driver pattern)]))
+
+(defmethod sql.qp/cast-temporal-string [:duckdb :Coercion/YYYYMMDDHHMMSSString->Temporal]
+  [_driver _coercion-strategy expr]
+  [:strptime expr (h2x/literal "%Y%m%d%H%M%S")])
 
 ;; empty result set for queries without result (like insert...)
 (defn- empty-rs []
@@ -584,7 +591,7 @@
                            components)]
     identifier))
 
-(defmethod driver/describe-database :duckdb
+(defmethod driver/describe-database* :duckdb
   [driver database]
   (let
    [database_file (get (get database :details) :database_file)

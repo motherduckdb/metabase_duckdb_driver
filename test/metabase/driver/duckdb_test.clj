@@ -1,4 +1,4 @@
-(ns metabase.driver.duckdb-test
+(ns ^:mb/driver-tests metabase.driver.duckdb-test
   (:require
    [clojure.java.jdbc :as jdbc]
    [clojure.string :as str]
@@ -42,14 +42,15 @@
         (try
           ;; open a pooled connection the way a running Metabase holds one, then sync: describe-database and
           ;; describe-table clone raw connections outside the pool, which used to leak and keep the instance alive
-          (jdbc/execute! (sql-jdbc.conn/db->pooled-connection-spec db) ["CREATE TABLE t (i INTEGER)"])
-          (driver/describe-database :duckdb db)
-          (driver/describe-table :duckdb db {:name "t", :schema "main"})
+          (let [lib-db (driver.u/ensure-lib-database db)]
+            (jdbc/execute! (sql-jdbc.conn/db->pooled-connection-spec lib-db) ["CREATE TABLE t (i INTEGER)"])
+            (driver/describe-database :duckdb lib-db)
+            (driver/describe-table :duckdb lib-db {:name "t", :schema "main"}))
           ;; same file, different config: without recycling this throws
           ;; "Can't open a connection to same database file with a different configuration"
           (is (true? (driver/can-connect? :duckdb {:database_file file, :read_only true})))
           (finally
-            (sql-jdbc.conn/invalidate-pool-for-db! db)))))))
+            (sql-jdbc.conn/invalidate-pool-for-db! (:id db))))))))
 
 (defn- do-with-quack-server
   "Calls (f uri) while a quack server listens on uri, a free local port, with token test-token. It serves a table

@@ -460,7 +460,7 @@ Then run the **Release** workflow with the following parameters:
 
 The workflow fails if the tag already exists, the version does not match `deps.edn`, or the commit has no green `main` build. Otherwise it takes the jar from that build and smoke-tests it in an image for every version in `metabase_versions.json`. It then creates the tag `<version>` on the commit and publishes the release, titled `Metabase <newest listed> + DuckDB <x.y.z>`, with the jar attached and generated notes. `gh release create` publishes only after the jar is uploaded, so no release goes out without it. The images are pushed last; if a push fails, backfill it with **Build Container Images**.
 
-The integration tests run with `continue-on-error`, so a green build does not mean they passed. Check their logs before releasing.
+A failing integration lane shows as a failed check on a pull request, but does not turn the `main` build red, so check the lanes before releasing.
 
 Both the target registry and the driver download URL are derived from the repository the workflow runs in, so the whole pipeline can be exercised on a fork without editing anything.
 
@@ -507,7 +507,7 @@ worktree of this repo, so a second branch does not re-download them.
 | `MB_VERSION` | newest in `metabase_versions.json` | Metabase release `make dev` runs |
 | `MB_REF` | `master` | Metabase revision the driver is built and tested against |
 | `DRIVER_VERSION` | *(unset)* | Use a published driver release instead of a local build |
-| `DRIVERS` | `duckdb` | `make test DRIVERS=motherduck` runs the suite against MotherDuck (needs `motherduck_token`) |
+| `DRIVERS` | `duckdb` | `make test DRIVERS=duckdb-motherduck` runs the suite against MotherDuck (needs `motherduck_token`; use a throwaway account, the run drops every database in it except `my_db` and `sample_data`) |
 | `TEST` | *(unset)* | `make test TEST=metabase.driver.duckdb-test` for a single namespace |
 
 ```bash

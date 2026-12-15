@@ -5,7 +5,7 @@
 #   make dev                       = Metabase + that jar on http://localhost:3000
 #   make dev MB_PORT=3100          = ... on another port, to run two worktrees at once
 #   make test                       = driver test suite against local DuckDB files
-#   make test DRIVERS=motherduck   = ... against MotherDuck (needs motherduck_token)
+#   make test DRIVERS=duckdb-motherduck = ... against MotherDuck (needs motherduck_token)
 #   make test TEST=metabase.driver.duckdb-test  = one namespace
 #   make repl                      = Metabase REPL with the driver on the classpath
 #   make logs / make stop          = tail / stop the dev Metabase
@@ -69,7 +69,7 @@ endif
 # The suite is Metabase's own driver test suite, so it runs from the checkout.
 test: $(MB_DIR)
 	$(CLJ) bash -c '$(PATCH) && DRIVERS=$(DRIVERS) clojure -X:dev:ci:ee:ee-dev:drivers:drivers-dev:test \
-		$(if $(TEST),:only $(TEST),)'
+		:only-tags "[:mb/driver-tests]" :exclude-tags "[:mb/transforms-python-test]" $(if $(TEST),:only $(TEST),)'
 
 repl: $(MB_DIR)
 	$(CLJ) bash -c '$(PATCH) && clojure -M:dev:ee:ee-dev:drivers:drivers-dev:repl'
