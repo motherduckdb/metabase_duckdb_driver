@@ -1,5 +1,6 @@
 (ns metabase.test.data.duckdb-motherduck
   (:require
+   [clojure.string :as str]
    [clojure.tools.logging :as log]
    [metabase.config.core :as config]
    [metabase.driver :as driver]
@@ -40,6 +41,14 @@
 (defmethod dbdef->spec :duckdb-motherduck [driver context dbdef]
   (sql-jdbc.conn/connection-details->spec driver (tx/dbdef->connection-details driver context dbdef)))
 
+;; Each test JVM gets its own databases, so runs that share the MotherDuck account leave each other's alone. The
+;; prefix carries its creation time so that a later run can tell which databases a dead run left behind.
+(def ^:private db-prefix
+  (format "mbtest_%d_%04x_" (quot (System/currentTimeMillis) 1000) (rand-int 0x10000)))
+
+(defn- md-db-name [{:keys [database-name]}]
+  (str db-prefix database-name))
+
 ;; use this to connect to MotherDuck in workspace mode, to set up and destroy test databases.
 (defn- md-workspace-mode-spec 
   []
@@ -63,10 +72,10 @@
   (apply load-data/create-db! driver dbdef options))
 
 
-  (defmethod tx/dbdef->connection-details :duckdb-motherduck [_ _ {:keys [database-name]} ] 
-    {:old_implicit_casting   true
-     "custom_user_agent"     "metabase_test"
-     :database_file         (format "md:%s" database-name)})
+(defmethod tx/dbdef->connection-details :duckdb-motherduck [_ _ dbdef]
+  {:old_implicit_casting   true
+   "custom_user_agent"     "metabase_test"
+   :database_file         (format "md:%s" (md-db-name dbdef))})
 
 (doseq [[base-type db-type] {:type/BigInteger     "BIGINT"
                              :type/Boolean        "BOOL"
@@ -83,14 +92,14 @@
 
 (defmethod sql.tx/pk-sql-type :duckdb-motherduck [_] "INTEGER")
 
-(defmethod ddl/drop-db-ddl-statements   :duckdb-motherduck [driver {:keys [database-name]}] 
+(defmethod ddl/drop-db-ddl-statements   :duckdb-motherduck [driver dbdef]
   ["ATTACH IF NOT EXISTS ':memory:' AS memdb;"
    "USE memdb;"
-   (format "DROP DATABASE %s CASCADE;" (qualify-and-quote driver database-name))])
+   (format "DROP DATABASE %s CASCADE;" (qualify-and-quote driver (md-db-name dbdef)))])
 
 (defmethod sql.tx/create-db-sql :duckdb-motherduck
-  [driver {:keys [database-name]}]
-  (format "CREATE DATABASE IF NOT EXISTS %s;" (qualify-and-quote driver database-name)))
+  [driver dbdef]
+  (format "CREATE DATABASE IF NOT EXISTS %s;" (qualify-and-quote driver (md-db-name dbdef))))
 
 (defmethod sql.tx/add-fk-sql            :duckdb-motherduck [& _] nil)
 
@@ -105,7 +114,7 @@
 (defmethod tx/dataset-already-loaded? :duckdb-motherduck
   [driver dbdef]
   ;; check and make sure the first table in the dbdef has been created.
-  (let [{:keys [table-name database-name], :as _tabledef} (first (:table-definitions dbdef))]
+  (let [{:keys [table-name], :as _tabledef} (first (:table-definitions dbdef))]
     (sql-jdbc.execute/do-with-connection-with-options
      driver
      (md-workspace-mode-spec)
@@ -119,40 +128,42 @@
      {:write? false}
      (fn [^java.sql.Connection conn]
        (with-open [rset (.getTables (.getMetaData conn)
-                                    #_catalog        database-name
+                                    #_catalog        (md-db-name dbdef)
                                     #_schema-pattern nil
                                     #_table-pattern  table-name
                                     #_types          nil)]
          (.next rset))))))
 
 
-(defn- delete-old-databases!
-  "Remove all databases from motherduck account except for the default ones. Test runs can create databases that need to be cleaned up."
-  [^java.sql.Connection conn]
-  (let [drop-sql (fn [db-name] (format "DROP DATABASE IF EXISTS \"%s\" CASCADE;" db-name))]
-    (with-open [stmt (.createStatement conn)]
-      (with-open [rset (.executeQuery stmt "select database_name from duckdb_databases() where type = 'motherduck' and database_name not in ('my_db', 'sample_data'); ")]
-        (let [db-names (loop [names []]
-                         (if (.next rset)
-                           (recur (conj names (.getString rset "database_name")))
-                           names))]
-          (doseq [db-name db-names]
-            (with-open [inner-stmt (.createStatement conn)]
-              (.execute inner-stmt (drop-sql db-name)))))))))
+(defn- drop-databases!
+  "Drops the MotherDuck databases whose name satisfies pred."
+  [driver pred]
+  (sql-jdbc.execute/do-with-connection-with-options
+   driver
+   (md-workspace-mode-spec)
+   {:write? true}
+   (fn [^java.sql.Connection conn]
+     (let [db-names (with-open [stmt (.createStatement conn)
+                                rset (.executeQuery stmt "select database_name from duckdb_databases() where type = 'motherduck'")]
+                      (loop [names []]
+                        (if (.next rset)
+                          (recur (conj names (.getString rset "database_name")))
+                          names)))]
+       (doseq [db-name db-names
+               :when (pred db-name)]
+         (with-open [stmt (.createStatement conn)]
+           (.execute stmt (format "DROP DATABASE IF EXISTS \"%s\" CASCADE;" db-name))))))))
+
+(defn- stale?
+  "Whether db-name is a test database created over six hours ago, the longest a CI job can run."
+  [db-name]
+  (when-let [[_ created] (re-matches #"mbtest_(\d+)_[0-9a-f]{4}_.*" db-name)]
+    (< (parse-long created) (- (quot (System/currentTimeMillis) 1000) (* 6 60 60)))))
 
 (defmethod tx/before-run :duckdb-motherduck
   [driver]
-  (sql-jdbc.execute/do-with-connection-with-options
-   driver
-   (md-workspace-mode-spec)
-   {:write? true}
-   delete-old-databases!))
-
+  (drop-databases! driver stale?))
 
 (defmethod tx/after-run :duckdb-motherduck
   [driver]
-  (sql-jdbc.execute/do-with-connection-with-options
-   driver
-   (md-workspace-mode-spec)
-   {:write? true}
-   delete-old-databases!))
+  (drop-databases! driver #(str/starts-with? % db-prefix)))

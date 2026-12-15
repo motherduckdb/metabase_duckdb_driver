@@ -507,7 +507,7 @@ worktree of this repo, so a second branch does not re-download them.
 | `MB_VERSION` | newest in `metabase_versions.json` | Metabase release `make dev` runs |
 | `MB_REF` | `master` | Metabase revision the driver is built and tested against |
 | `DRIVER_VERSION` | *(unset)* | Use a published driver release instead of a local build |
-| `DRIVERS` | `duckdb` | `make test DRIVERS=duckdb-motherduck` runs the suite against MotherDuck (needs `motherduck_token`; use a throwaway account, the run drops every database in it except `my_db` and `sample_data`) |
+| `DRIVERS` | `duckdb` | `make test DRIVERS=duckdb-motherduck` runs the suite against MotherDuck (needs `motherduck_token`; the run creates databases named `mbtest_*` in that account and drops them when it ends) |
 | `TEST` | *(unset)* | `make test TEST=metabase.driver.duckdb-test` for a single namespace |
 
 ```bash
