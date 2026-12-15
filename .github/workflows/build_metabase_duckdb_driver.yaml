@@ -82,7 +82,7 @@ jobs:
       fail-fast: false
       matrix:
         # The run is Metabase's driver-tagged tests, as in its own driver CI; the test runner splits it deterministically.
-        # MotherDuck stays in one lane: its lanes share an account, and each drops every database in it on start.
+        # MotherDuck stays in one lane: every lane loads the datasets into the account over the network.
         include:
           - {target: duckdb, partition: 0, partitions: 3}
           - {target: duckdb, partition: 1, partitions: 3}
