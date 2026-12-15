@@ -109,8 +109,8 @@ with it. Verified with driver 1.5.6.0 against a DuckDB 1.5.5 server.
 reworked the protocol and the two are not wire-compatible: a 1.5 client against
 a 2.0 server fails with `Serialization Error: Failed to deserialize: expected
 end of object, but found field id: 2`, and a 2.0 client gets `HTTP 500` from a
-1.5 server. Until a driver release bundles DuckDB 2.0, serve from a 1.5.x
-DuckDB.
+1.5 server. Driver releases up to 1.5.x need a 1.5.x server, releases from
+2.0.1.0 on a 2.x server.
 
 On the serving side, start the server from any DuckDB session. It prints the
 listen URL and the token:
