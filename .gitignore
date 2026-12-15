@@ -19,3 +19,4 @@ duckdb-driver.iml
 
 # git worktrees
 /.claude/
+__pycache__/
