@@ -190,6 +190,14 @@ Things to know:
   ```sql
   FROM "server.example.com:9494".query('FROM duckdb_tables() WHERE NOT internal');
   ```
+- **Filter values are sent as SQL literals.** The quack client of DuckDB
+  2.0.1 sends a prepared statement to the server without its parameter values
+  ([duckdb/duckdb-quack#323](https://github.com/duckdb/duckdb-quack/issues/323)),
+  so for a database whose Database file or Init SQL contains `quack:` the
+  driver writes the values into the SQL text instead. They then show up in the
+  server's query logs, and a text value containing a NUL character is an
+  error. If the quack attach happens somewhere the driver cannot see, turn on
+  **Send filter values as SQL literals** under the advanced options.
 - **A remote server needs TLS in front of it.** The client uses plain HTTP
   for `localhost`, `127.0.0.1` and `::1`, HTTPS for every other host, and it
   verifies the certificate. The 1.5.x server itself only speaks HTTP:

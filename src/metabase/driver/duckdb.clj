@@ -380,6 +380,9 @@
 ;;; values are compiled into the SQL as literals instead, with the mechanism Metabase has for databases without
 ;;; JDBC parameters (Athena, Spark SQL): [[driver/*compile-with-inline-parameters*]], which renders every value
 ;;; through [[sql.qp/inline-value]]. The query then has no parameters and runs as a plain `Statement`.
+;;;
+;;; Once a released client has the fix, [[quack-connection?]] can go; the `inline_parameters` property and the
+;;; DuckDB literal formats below are worth keeping on their own.
 
 (defn- quack-connection?
   [{:keys [database_file init_sql]}]
