@@ -39,7 +39,6 @@ jobs:
       run_id: ${{ steps.build.outputs.run_id }}
       metabase_versions: ${{ steps.version.outputs.metabase_versions }}
       primary: ${{ steps.version.outputs.primary }}
-      title: ${{ steps.version.outputs.title }}
     steps:
       # A successful push run on main proves the commit is on main and its jar built.
       - name: Find the green main build
@@ -77,7 +76,6 @@ jobs:
           {
             echo "metabase_versions=$(jq -c . metabase_versions.json)"
             echo "primary=$primary"
-            echo "title=Metabase $(cut -d. -f2 <<< "$primary") + DuckDB $duckdb"
           } >> "$GITHUB_OUTPUT"
 
   # Metabase loads the driver lazily, so the smoke test adds a DuckDB database and
@@ -128,7 +126,7 @@ jobs:
       actions: read
     env:
       SHA: ${{ needs.prepare.outputs.sha }}
-      TITLE: ${{ needs.prepare.outputs.title }}
+      METABASE_VERSIONS: ${{ needs.prepare.outputs.metabase_versions }}
     steps:
       - name: Download the jar from the green build
         run: gh run download "${{ needs.prepare.outputs.run_id }}" -n metabase-duckdb-driver
@@ -137,7 +135,8 @@ jobs:
       - name: Create release
         run: |
           ${{ inputs.dry_run && 'echo [dry run]' || '' }} gh release create "$VERSION" duckdb.metabase-driver.jar \
-            --target "$SHA" --title "$TITLE" --generate-notes
+            --target "$SHA" --generate-notes \
+            --notes "Smoke-tested with Metabase $(jq -r 'join(", ")' <<< "$METABASE_VERSIONS")."
 
   # After the release, so an image never names a driver version that was not
   # published. If a push fails, build_container_images.yaml backfills it from
