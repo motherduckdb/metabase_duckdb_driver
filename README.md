@@ -466,7 +466,7 @@ Then run the **Release** workflow with the following parameters:
 - `version`: the first three numbers must match `duckdb_jdbc` in `deps.edn`, and the fourth counts driver releases on that DuckDB version (`1.5.6.0`, then `1.5.6.1` for a driver-only fix).
 - `dry_run`: run every check and smoke test, then only print the release command.
 
-The workflow fails if the tag already exists, the version does not match `deps.edn`, or the commit has no green `main` build. Otherwise it takes the jar from that build and smoke-tests it in an image for every version in `metabase_versions.json`. It then creates the tag `<version>` on the commit and publishes the release, titled `Metabase <newest listed> + DuckDB <x.y.z>`, with the jar attached and generated notes. `gh release create` publishes only after the jar is uploaded, so no release goes out without it. The images are pushed last; if a push fails, backfill it with **Build Container Images**.
+The workflow fails if the tag already exists, the version does not match `deps.edn`, or the commit has no green `main` build. Otherwise it takes the jar from that build and smoke-tests it in an image for every version in `metabase_versions.json`. It then creates the tag `<version>` on the commit and publishes the release, titled `<version>`, with the jar attached and generated notes that open with the Metabase versions it was smoke-tested with. `gh release create` publishes only after the jar is uploaded, so no release goes out without it. The images are pushed last; if a push fails, backfill it with **Build Container Images**.
 
 A failing integration lane shows as a failed check on a pull request, but does not turn the `main` build red, so check the lanes before releasing.
 
